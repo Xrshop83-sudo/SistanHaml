@@ -4,6 +4,21 @@ const DRIVER_KEY = "sistan_haml_driver";
 let currentUser = null;
 let loads = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
 
+// حساب‌های ورود
+const ACCOUNTS = {
+    "Admin": {
+        password: "123456",
+        name: "مدیریت سیستان حمل",
+        role: "company"
+    },
+
+    "driver1": {
+        password: "Driver@123",
+        name: "راننده شماره یک",
+        role: "driver"
+    }
+};
+
 function saveLoads() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(loads));
     renderAll();
@@ -13,34 +28,37 @@ function toPersianNumber(number) {
     return Number(number || 0).toLocaleString("fa-IR");
 }
 
-function showLogin() {
-    document.getElementById("loginPanel").classList.remove("hidden");
-    document.getElementById("loginPanel").scrollIntoView({
-        behavior: "smooth"
-    });
-}
-
+// ورود کاربران
 function login() {
-    const name = document.getElementById("userName").value.trim();
-    const role = document.getElementById("userRole").value;
+    const username = document.getElementById("username").value.trim();
+    const password = document.getElementById("password").value;
 
-    if (!name) {
-        alert("لطفاً نام خود را وارد کنید.");
+    const account = ACCOUNTS[username];
+
+    if (!account || account.password !== password) {
+        document.getElementById("loginError").textContent =
+            "نام کاربری یا رمز عبور اشتباه است.";
         return;
     }
 
-    currentUser = { name, role };
+    document.getElementById("loginError").textContent = "";
+
+    currentUser = {
+        username,
+        name: account.name,
+        role: account.role
+    };
 
     document.getElementById("loginPanel").classList.add("hidden");
     document.getElementById("companyPanel").classList.add("hidden");
     document.getElementById("driverPanel").classList.add("hidden");
 
-    if (role === "company") {
+    if (account.role === "company") {
         document.getElementById("companyPanel").classList.remove("hidden");
     } else {
         document.getElementById("driverPanel").classList.remove("hidden");
         document.getElementById("driverWelcome").textContent =
-            "خوش آمدی " + name;
+            "خوش آمدی " + account.name;
 
         loadDriverInfo();
     }
@@ -53,15 +71,27 @@ function login() {
     });
 }
 
+function showLogin() {
+    document.getElementById("loginPanel").classList.remove("hidden");
+
+    document.getElementById("loginPanel").scrollIntoView({
+        behavior: "smooth"
+    });
+}
+
 function logout() {
     currentUser = null;
 
     document.getElementById("companyPanel").classList.add("hidden");
     document.getElementById("driverPanel").classList.add("hidden");
 
+    document.getElementById("username").value = "";
+    document.getElementById("password").value = "";
+
     showLogin();
 }
 
+// ثبت بار
 function addLoad() {
     if (!currentUser || currentUser.role !== "company") {
         alert("ابتدا وارد پنل شرکت شوید.");
@@ -107,6 +137,7 @@ function addLoad() {
     alert("بار با موفقیت ثبت شد.");
 }
 
+// ذخیره مشخصات راننده
 function saveDriverInfo() {
     if (!currentUser || currentUser.role !== "driver") {
         alert("ابتدا وارد پنل راننده شوید.");
@@ -127,27 +158,38 @@ function saveDriverInfo() {
         plate
     };
 
-    localStorage.setItem(DRIVER_KEY, JSON.stringify(info));
+    localStorage.setItem(
+        DRIVER_KEY + "_" + currentUser.username,
+        JSON.stringify(info)
+    );
 
     alert("مشخصات خودرو ذخیره شد.");
 }
 
 function loadDriverInfo() {
-    const info = JSON.parse(localStorage.getItem(DRIVER_KEY) || "null");
+    const info = JSON.parse(
+        localStorage.getItem(DRIVER_KEY + "_" + currentUser.username) || "null"
+    );
 
-    if (!info) return;
+    if (!info) {
+        document.getElementById("driverPlate").value = "";
+        return;
+    }
 
     document.getElementById("driverVehicle").value = info.vehicle;
     document.getElementById("driverPlate").value = info.plate;
 }
 
+// پذیرش بار
 function acceptLoad(id) {
     if (!currentUser || currentUser.role !== "driver") {
         alert("این عملیات مخصوص راننده است.");
         return;
     }
 
-    const info = JSON.parse(localStorage.getItem(DRIVER_KEY) || "null");
+    const info = JSON.parse(
+        localStorage.getItem(DRIVER_KEY + "_" + currentUser.username) || "null"
+    );
 
     if (!info) {
         alert("ابتدا مشخصات خودرو را ذخیره کنید.");
@@ -163,6 +205,7 @@ function acceptLoad(id) {
 
     load.status = "accepted";
     load.driver = currentUser.name;
+    load.driverUsername = currentUser.username;
     load.plate = info.plate;
     load.driverVehicle = info.vehicle;
 
@@ -171,6 +214,7 @@ function acceptLoad(id) {
     alert("بار با موفقیت پذیرفته شد.");
 }
 
+// تغییر وضعیت بار توسط راننده
 function updateStatus(id, status) {
     if (!currentUser || currentUser.role !== "driver") {
         alert("این عملیات مخصوص راننده است.");
@@ -179,8 +223,18 @@ function updateStatus(id, status) {
 
     const load = loads.find(item => item.id === id);
 
-    if (!load || load.driver !== currentUser.name) {
+    if (!load || load.driverUsername !== currentUser.username) {
         alert("این بار متعلق به حساب شما نیست.");
+        return;
+    }
+
+    if (
+        !(
+            (load.status === "accepted" && status === "transit") ||
+            (load.status === "transit" && status === "done")
+        )
+    ) {
+        alert("تغییر وضعیت امکان‌پذیر نیست.");
         return;
     }
 
@@ -188,6 +242,7 @@ function updateStatus(id, status) {
     saveLoads();
 }
 
+// حذف بار بدون پاک کردن سابقه
 function deleteLoad(id) {
     if (!currentUser || currentUser.role !== "company") {
         alert("این عملیات مخصوص شرکت است.");
@@ -205,6 +260,7 @@ function deleteLoad(id) {
     saveLoads();
 }
 
+// وضعیت بار
 function statusInfo(status) {
     const statuses = {
         available: ["موجود", "status-available"],
@@ -217,6 +273,7 @@ function statusInfo(status) {
     return statuses[status] || ["نامشخص", ""];
 }
 
+// ساخت کارت بار
 function loadCard(load, mode = "public") {
     const [statusText, statusClass] = statusInfo(load.status);
 
@@ -232,7 +289,7 @@ function loadCard(load, mode = "public") {
 
     if (
         mode === "driver" &&
-        load.driver === currentUser?.name &&
+        load.driverUsername === currentUser?.username &&
         load.status === "accepted"
     ) {
         actions = `
@@ -245,7 +302,7 @@ function loadCard(load, mode = "public") {
 
     if (
         mode === "driver" &&
-        load.driver === currentUser?.name &&
+        load.driverUsername === currentUser?.username &&
         load.status === "transit"
     ) {
         actions = `
@@ -291,6 +348,7 @@ function loadCard(load, mode = "public") {
     `;
 }
 
+// جلوگیری از ورود کد HTML در اطلاعات
 function escapeHTML(value) {
     return String(value ?? "").replace(/[&<>"']/g, char => ({
         "&": "&amp;",
@@ -301,6 +359,7 @@ function escapeHTML(value) {
     })[char]);
 }
 
+// نمایش اطلاعات
 function renderAll() {
     const companyLoads = document.getElementById("companyLoads");
     const driverLoads = document.getElementById("driverLoads");
