@@ -2,16 +2,23 @@ const STORAGE_KEY = "sistan_haml_loads";
 const DRIVER_KEY = "sistan_haml_driver";
 
 let currentUser = null;
-let loads = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
 
-// حساب‌های ورود
+let loads = [];
+
+try {
+    loads = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    if (!Array.isArray(loads)) loads = [];
+} catch {
+    loads = [];
+}
+
+// حساب‌های کاربری
 const ACCOUNTS = {
     "Admin": {
         password: "123456",
         name: "مدیریت سیستان حمل",
         role: "company"
     },
-
     "driver1": {
         password: "Driver@123",
         name: "راننده شماره یک",
@@ -24,24 +31,31 @@ function saveLoads() {
     renderAll();
 }
 
-function toPersianNumber(number) {
-    return Number(number || 0).toLocaleString("fa-IR");
+function toPersianNumber(value) {
+    return Number(value || 0).toLocaleString("fa-IR");
 }
 
-// ورود کاربران
+function showLogin() {
+    document.getElementById("loginPanel").classList.remove("hidden");
+    document.getElementById("loginPanel").scrollIntoView({
+        behavior: "smooth"
+    });
+}
+
+// ورود
 function login() {
     const username = document.getElementById("username").value.trim();
     const password = document.getElementById("password").value;
+    const error = document.getElementById("loginError");
 
     const account = ACCOUNTS[username];
 
     if (!account || account.password !== password) {
-        document.getElementById("loginError").textContent =
-            "نام کاربری یا رمز عبور اشتباه است.";
+        error.textContent = "نام کاربری یا رمز عبور اشتباه است.";
         return;
     }
 
-    document.getElementById("loginError").textContent = "";
+    error.textContent = "";
 
     currentUser = {
         username,
@@ -59,26 +73,14 @@ function login() {
         document.getElementById("driverPanel").classList.remove("hidden");
         document.getElementById("driverWelcome").textContent =
             "خوش آمدی " + account.name;
-
         loadDriverInfo();
     }
 
     renderAll();
-
-    window.scrollTo({
-        top: 0,
-        behavior: "smooth"
-    });
+    window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-function showLogin() {
-    document.getElementById("loginPanel").classList.remove("hidden");
-
-    document.getElementById("loginPanel").scrollIntoView({
-        behavior: "smooth"
-    });
-}
-
+// خروج
 function logout() {
     currentUser = null;
 
@@ -93,10 +95,7 @@ function logout() {
 
 // ثبت بار
 function addLoad() {
-    if (!currentUser || currentUser.role !== "company") {
-        alert("ابتدا وارد پنل شرکت شوید.");
-        return;
-    }
+    if (!currentUser || currentUser.role !== "company") return;
 
     const origin = document.getElementById("origin").value.trim();
     const destination = document.getElementById("destination").value.trim();
@@ -106,11 +105,11 @@ function addLoad() {
     const price = document.getElementById("price").value.trim();
 
     if (!origin || !destination || !cargo || !weight) {
-        alert("لطفاً اطلاعات ضروری بار را کامل کنید.");
+        alert("لطفاً اطلاعات بار را کامل کنید.");
         return;
     }
 
-    const load = {
+    loads.unshift({
         id: Date.now(),
         origin,
         destination,
@@ -120,47 +119,36 @@ function addLoad() {
         price,
         status: "available",
         driver: null,
+        driverUsername: null,
         plate: null,
+        driverVehicle: null,
         createdAt: new Date().toLocaleDateString("fa-IR")
-    };
-
-    loads.unshift(load);
+    });
 
     saveLoads();
 
-    document.getElementById("origin").value = "";
-    document.getElementById("destination").value = "";
-    document.getElementById("cargo").value = "";
-    document.getElementById("weight").value = "";
-    document.getElementById("price").value = "";
+    ["origin", "destination", "cargo", "weight", "price"].forEach(id => {
+        document.getElementById(id).value = "";
+    });
 
     alert("بار با موفقیت ثبت شد.");
 }
 
-// ذخیره مشخصات راننده
+// اطلاعات خودرو راننده
 function saveDriverInfo() {
-    if (!currentUser || currentUser.role !== "driver") {
-        alert("ابتدا وارد پنل راننده شوید.");
-        return;
-    }
+    if (!currentUser || currentUser.role !== "driver") return;
 
     const vehicle = document.getElementById("driverVehicle").value;
     const plate = document.getElementById("driverPlate").value.trim();
 
     if (!plate) {
-        alert("لطفاً مشخصات خودرو را وارد کنید.");
+        alert("مشخصات خودرو را وارد کنید.");
         return;
     }
 
-    const info = {
-        name: currentUser.name,
-        vehicle,
-        plate
-    };
-
     localStorage.setItem(
         DRIVER_KEY + "_" + currentUser.username,
-        JSON.stringify(info)
+        JSON.stringify({ vehicle, plate })
     );
 
     alert("مشخصات خودرو ذخیره شد.");
@@ -182,10 +170,7 @@ function loadDriverInfo() {
 
 // پذیرش بار
 function acceptLoad(id) {
-    if (!currentUser || currentUser.role !== "driver") {
-        alert("این عملیات مخصوص راننده است.");
-        return;
-    }
+    if (!currentUser || currentUser.role !== "driver") return;
 
     const info = JSON.parse(
         localStorage.getItem(DRIVER_KEY + "_" + currentUser.username) || "null"
@@ -199,7 +184,7 @@ function acceptLoad(id) {
     const load = loads.find(item => item.id === id);
 
     if (!load || load.status !== "available") {
-        alert("این بار دیگر در دسترس نیست.");
+        alert("این بار در دسترس نیست.");
         return;
     }
 
@@ -210,57 +195,41 @@ function acceptLoad(id) {
     load.driverVehicle = info.vehicle;
 
     saveLoads();
-
-    alert("بار با موفقیت پذیرفته شد.");
+    alert("بار پذیرفته شد.");
 }
 
-// تغییر وضعیت بار توسط راننده
+// تغییر وضعیت بار
 function updateStatus(id, status) {
-    if (!currentUser || currentUser.role !== "driver") {
-        alert("این عملیات مخصوص راننده است.");
-        return;
-    }
+    if (!currentUser || currentUser.role !== "driver") return;
 
     const load = loads.find(item => item.id === id);
 
-    if (!load || load.driverUsername !== currentUser.username) {
-        alert("این بار متعلق به حساب شما نیست.");
-        return;
-    }
+    if (!load || load.driverUsername !== currentUser.username) return;
 
     if (
-        !(
-            (load.status === "accepted" && status === "transit") ||
-            (load.status === "transit" && status === "done")
-        )
+        (load.status === "accepted" && status === "transit") ||
+        (load.status === "transit" && status === "done")
     ) {
-        alert("تغییر وضعیت امکان‌پذیر نیست.");
-        return;
+        load.status = status;
+        saveLoads();
     }
-
-    load.status = status;
-    saveLoads();
 }
 
-// حذف بار بدون پاک کردن سابقه
+// حذف بار
 function deleteLoad(id) {
-    if (!currentUser || currentUser.role !== "company") {
-        alert("این عملیات مخصوص شرکت است.");
-        return;
-    }
+    if (!currentUser || currentUser.role !== "company") return;
+
+    if (!confirm("آیا بار حذف شود؟")) return;
 
     const load = loads.find(item => item.id === id);
 
-    if (!load) return;
-
-    if (!confirm("این بار به وضعیت حذف‌شده تغییر کند؟")) return;
-
-    load.status = "deleted";
-
-    saveLoads();
+    if (load) {
+        load.status = "deleted";
+        saveLoads();
+    }
 }
 
-// وضعیت بار
+// وضعیت‌ها
 function statusInfo(status) {
     const statuses = {
         available: ["موجود", "status-available"],
@@ -273,8 +242,19 @@ function statusInfo(status) {
     return statuses[status] || ["نامشخص", ""];
 }
 
+// جلوگیری از تزریق HTML
+function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[char]);
+}
+
 // ساخت کارت بار
-function loadCard(load, mode = "public") {
+function loadCard(load, mode) {
     const [statusText, statusClass] = statusInfo(load.status);
 
     let actions = "";
@@ -293,8 +273,7 @@ function loadCard(load, mode = "public") {
         load.status === "accepted"
     ) {
         actions = `
-            <button class="progress-btn"
-                onclick="updateStatus(${load.id}, 'transit')">
+            <button class="progress-btn" onclick="updateStatus(${load.id}, 'transit')">
                 شروع حمل
             </button>
         `;
@@ -306,8 +285,7 @@ function loadCard(load, mode = "public") {
         load.status === "transit"
     ) {
         actions = `
-            <button class="progress-btn"
-                onclick="updateStatus(${load.id}, 'done')">
+            <button class="progress-btn" onclick="updateStatus(${load.id}, 'done')">
                 تحویل بار
             </button>
         `;
@@ -329,17 +307,16 @@ function loadCard(load, mode = "public") {
             </div>
 
             <div class="load-details">
-                <span>📦 نوع بار: ${escapeHTML(load.cargo)}</span>
-                <span>⚖️ وزن: ${escapeHTML(load.weight)}</span>
-                <span>🚛 خودرو: ${escapeHTML(load.vehicle)}</span>
-                <span>💰 کرایه: ${load.price ? toPersianNumber(load.price) + " تومان" : "تعیین نشده"}</span>
-                <span>📅 تاریخ ثبت: ${escapeHTML(load.createdAt)}</span>
-                <span>🔢 کد بار: ${toPersianNumber(load.id)}</span>
-
+                <span>نوع بار: ${escapeHTML(load.cargo)}</span>
+                <span>وزن: ${escapeHTML(load.weight)}</span>
+                <span>خودرو: ${escapeHTML(load.vehicle)}</span>
+                <span>کرایه: ${load.price ? toPersianNumber(load.price) + " تومان" : "تعیین نشده"}</span>
+                <span>تاریخ: ${escapeHTML(load.createdAt)}</span>
+                <span>کد بار: ${toPersianNumber(load.id)}</span>
                 ${load.driver ? `
-                    <span>👤 راننده: ${escapeHTML(load.driver)}</span>
-                    <span>🚚 خودروی راننده: ${escapeHTML(load.driverVehicle || "-")}</span>
-                    <span>🔖 مشخصات خودرو: ${escapeHTML(load.plate || "-")}</span>
+                    <span>راننده: ${escapeHTML(load.driver)}</span>
+                    <span>خودروی راننده: ${escapeHTML(load.driverVehicle)}</span>
+                    <span>مشخصات خودرو: ${escapeHTML(load.plate)}</span>
                 ` : ""}
             </div>
 
@@ -348,18 +325,7 @@ function loadCard(load, mode = "public") {
     `;
 }
 
-// جلوگیری از ورود کد HTML در اطلاعات
-function escapeHTML(value) {
-    return String(value ?? "").replace(/[&<>"']/g, char => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;"
-    })[char]);
-}
-
-// نمایش اطلاعات
+// نمایش بارها
 function renderAll() {
     const companyLoads = document.getElementById("companyLoads");
     const driverLoads = document.getElementById("driverLoads");
@@ -368,31 +334,25 @@ function renderAll() {
     if (companyLoads) {
         companyLoads.innerHTML = loads.length
             ? loads.map(load => loadCard(load, "company")).join("")
-            : `<div class="empty">هنوز باری ثبت نشده است.</div>`;
+            : '<div class="empty">هنوز باری ثبت نشده است.</div>';
     }
 
-    if (driverLoads) {
-        const visibleLoads = loads.filter(load =>
-            load.status !== "deleted"
-        );
+    const visibleLoads = loads.filter(load => load.status !== "deleted");
 
+    if (driverLoads) {
         driverLoads.innerHTML = visibleLoads.length
             ? visibleLoads.map(load => loadCard(load, "driver")).join("")
-            : `<div class="empty">در حال حاضر باری وجود ندارد.</div>`;
+            : '<div class="empty">باری موجود نیست.</div>';
     }
 
     if (publicLoads) {
-        const visibleLoads = loads.filter(load =>
-            load.status !== "deleted"
-        );
-
         publicLoads.innerHTML = visibleLoads.length
             ? visibleLoads.map(load => loadCard(load, "public")).join("")
-            : `<div class="empty">هنوز باری ثبت نشده است.</div>`;
+            : '<div class="empty">هنوز باری ثبت نشده است.</div>';
     }
 
     document.getElementById("totalCount").textContent =
-        toPersianNumber(loads.filter(load => load.status !== "deleted").length);
+        toPersianNumber(visibleLoads.length);
 
     document.getElementById("availableCount").textContent =
         toPersianNumber(loads.filter(load => load.status === "available").length);
