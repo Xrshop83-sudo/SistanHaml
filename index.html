@@ -3,166 +3,148 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>سیستان حمل | سامانه هوشمند حمل‌ونقل</title>
+    <title>سیستان حمل | سامانه حمل‌ونقل</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<header class="header">
-    <div class="container nav">
+<header>
+    <div class="container navbar">
         <div class="brand">
             <div class="logo">س</div>
             <div>
                 <h1>سیستان حمل</h1>
-                <span>سامانه هوشمند حمل‌ونقل</span>
+                <small>سامانه هوشمند حمل‌ونقل</small>
             </div>
         </div>
-        <button class="login-btn" onclick="showLogin()">ورود به سامانه</button>
+        <button onclick="showLogin()" class="login-btn">ورود به سامانه</button>
     </div>
 </header>
 
-<main>
-    <section class="hero">
-        <div class="container hero-content">
-            <span class="badge">سامانه حمل‌ونقل سیستان</span>
-            <h2>حمل بار، سریع‌تر و مطمئن‌تر</h2>
-            <p>سامانه مدیریت بار و ارتباط شرکت با رانندگان</p>
-            <button class="primary-btn" onclick="showLogin()">ورود به پنل کاربری</button>
-        </div>
-    </section>
+<section class="hero">
+    <div class="container">
+        <span class="badge">سامانه حمل‌ونقل سیستان</span>
+        <h2>حمل بار، سریع‌تر و مطمئن‌تر</h2>
+        <p>مدیریت هوشمند بارها و ارتباط با رانندگان</p>
+        <button onclick="showLogin()" class="main-btn">ورود به پنل کاربری</button>
+    </div>
+</section>
 
-    <section class="container stats">
-        <div class="stat-card">
-            <strong id="totalCount">۰</strong>
-            <span>کل بارها</span>
-        </div>
-        <div class="stat-card">
-            <strong id="availableCount">۰</strong>
-            <span>بارهای موجود</span>
-        </div>
-        <div class="stat-card">
-            <strong id="doneCount">۰</strong>
-            <span>بارهای تحویل‌شده</span>
-        </div>
-    </section>
+<section class="container stats">
+    <div class="stat">
+        <strong id="totalCount">۰</strong>
+        <span>کل بارها</span>
+    </div>
+    <div class="stat">
+        <strong id="availableCount">۰</strong>
+        <span>بارهای موجود</span>
+    </div>
+    <div class="stat">
+        <strong id="doneCount">۰</strong>
+        <span>بارهای تحویل‌شده</span>
+    </div>
+</section>
 
-    <section class="container panel" id="loginPanel">
-        <div class="section-title">
-            <h2>ورود به سامانه</h2>
-            <p>نوع حساب خود را انتخاب کنید.</p>
-        </div>
+<section class="container panel" id="loginPanel">
+    <h2>ورود به سامانه</h2>
+    <p>نام کاربری و رمز عبور خود را وارد کنید.</p>
 
-        <label>نام و نام خانوادگی</label>
-        <input id="userName" type="text" placeholder="نام خود را وارد کنید">
+    <label>نام کاربری</label>
+    <input id="username" type="text" placeholder="نام کاربری">
 
-        <label>ورود به عنوان</label>
-        <select id="userRole">
-            <option value="driver">راننده</option>
-            <option value="company">شرکت / مدیریت</option>
-        </select>
+    <label>رمز عبور</label>
+    <input id="password" type="password" placeholder="رمز عبور">
 
-        <button class="primary-btn full" onclick="login()">ورود</button>
-    </section>
+    <button class="main-btn full" onclick="login()">ورود</button>
+    <p id="loginError" class="error"></p>
+</section>
 
-    <section class="container panel hidden" id="companyPanel">
-        <div class="panel-heading">
-            <div>
-                <span class="badge">پنل مدیریت</span>
-                <h2>مدیریت بارها</h2>
-            </div>
-            <button class="secondary-btn" onclick="logout()">خروج</button>
-        </div>
+<section class="container panel hidden" id="companyPanel">
+    <div class="panel-head">
+        <h2>پنل مدیریت شرکت</h2>
+        <button class="dark-btn" onclick="logout()">خروج</button>
+    </div>
 
-        <div class="form-box">
-            <h3>ثبت بار جدید</h3>
+    <h3>ثبت بار جدید</h3>
 
-            <div class="form-grid">
-                <div>
-                    <label>مبدأ</label>
-                    <input id="origin" placeholder="مثلاً زاهدان">
-                </div>
-
-                <div>
-                    <label>مقصد</label>
-                    <input id="destination" placeholder="مثلاً مشهد">
-                </div>
-
-                <div>
-                    <label>نوع بار</label>
-                    <input id="cargo" placeholder="مثلاً سیمان">
-                </div>
-
-                <div>
-                    <label>وزن بار</label>
-                    <input id="weight" placeholder="مثلاً ۲۰ تن">
-                </div>
-
-                <div>
-                    <label>نوع خودرو</label>
-                    <select id="vehicle">
-                        <option>تریلی</option>
-                        <option>کامیون تک</option>
-                        <option>کامیون جفت</option>
-                        <option>خاور</option>
-                        <option>نیسان</option>
-                    </select>
-                </div>
-
-                <div>
-                    <label>کرایه (تومان)</label>
-                    <input id="price" type="number" placeholder="مبلغ کرایه">
-                </div>
-            </div>
-
-            <button class="primary-btn full" onclick="addLoad()">ثبت بار</button>
+    <div class="grid">
+        <div>
+            <label>مبدأ</label>
+            <input id="origin" placeholder="مبدأ">
         </div>
 
-        <h3 class="list-title">فهرست تمام بارها</h3>
-        <div id="companyLoads" class="loads-list"></div>
-    </section>
-
-    <section class="container panel hidden" id="driverPanel">
-        <div class="panel-heading">
-            <div>
-                <span class="badge">پنل راننده</span>
-                <h2 id="driverWelcome">بارهای قابل دریافت</h2>
-            </div>
-            <button class="secondary-btn" onclick="logout()">خروج</button>
+        <div>
+            <label>مقصد</label>
+            <input id="destination" placeholder="مقصد">
         </div>
 
-        <div class="driver-info">
-            <h3>مشخصات خودرو</h3>
+        <div>
+            <label>نوع بار</label>
+            <input id="cargo" placeholder="نوع بار">
+        </div>
+
+        <div>
+            <label>وزن بار</label>
+            <input id="weight" placeholder="وزن">
+        </div>
+
+        <div>
             <label>نوع خودرو</label>
-            <select id="driverVehicle">
+            <select id="vehicle">
                 <option>تریلی</option>
                 <option>کامیون تک</option>
                 <option>کامیون جفت</option>
                 <option>خاور</option>
                 <option>نیسان</option>
             </select>
-
-            <label>شماره پلاک یا مشخصات خودرو</label>
-            <input id="driverPlate" placeholder="مشخصات خودرو را وارد کنید">
-
-            <button class="secondary-btn full" onclick="saveDriverInfo()">ذخیره مشخصات</button>
         </div>
 
-        <h3 class="list-title">بارهای موجود</h3>
-        <div id="driverLoads" class="loads-list"></div>
-    </section>
-
-    <section class="container public-section">
-        <div class="section-title">
-            <h2>وضعیت بارها</h2>
-            <p>وضعیت بارهای ثبت‌شده در سامانه</p>
+        <div>
+            <label>کرایه (تومان)</label>
+            <input id="price" type="number" placeholder="کرایه">
         </div>
-        <div id="publicLoads" class="loads-list"></div>
-    </section>
-</main>
+    </div>
+
+    <button class="main-btn full" onclick="addLoad()">ثبت بار</button>
+
+    <h3 class="list-title">تمام بارهای ثبت‌شده</h3>
+    <div id="companyLoads" class="loads"></div>
+</section>
+
+<section class="container panel hidden" id="driverPanel">
+    <div class="panel-head">
+        <h2 id="driverWelcome">پنل راننده</h2>
+        <button class="dark-btn" onclick="logout()">خروج</button>
+    </div>
+
+    <h3>مشخصات خودرو</h3>
+
+    <label>نوع خودرو</label>
+    <select id="driverVehicle">
+        <option>تریلی</option>
+        <option>کامیون تک</option>
+        <option>کامیون جفت</option>
+        <option>خاور</option>
+        <option>نیسان</option>
+    </select>
+
+    <label>مشخصات خودرو و پلاک</label>
+    <input id="driverPlate" placeholder="مشخصات خودرو">
+
+    <button class="dark-btn full" onclick="saveDriverInfo()">ذخیره مشخصات</button>
+
+    <h3 class="list-title">بارهای موجود</h3>
+    <div id="driverLoads" class="loads"></div>
+</section>
+
+<section class="container public-section">
+    <h2>وضعیت بارها</h2>
+    <div id="publicLoads" class="loads"></div>
+</section>
 
 <footer>
-    <h3>سیستان حمل</h3>
-    <p>سامانه مدیریت و حمل‌ونقل بار</p>
+    <h2>سیستان حمل</h2>
+    <p>سامانه مدیریت حمل‌ونقل و باربری</p>
     <small>تمام حقوق محفوظ است.</small>
 </footer>
 
