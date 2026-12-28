@@ -1,0 +1,345 @@
+const STORAGE_KEY = "sistan_haml_loads";
+const DRIVER_KEY = "sistan_haml_driver";
+
+let currentUser = null;
+let loads = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+
+function saveLoads() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(loads));
+    renderAll();
+}
+
+function toPersianNumber(number) {
+    return Number(number || 0).toLocaleString("fa-IR");
+}
+
+function showLogin() {
+    document.getElementById("loginPanel").classList.remove("hidden");
+    document.getElementById("loginPanel").scrollIntoView({
+        behavior: "smooth"
+    });
+}
+
+function login() {
+    const name = document.getElementById("userName").value.trim();
+    const role = document.getElementById("userRole").value;
+
+    if (!name) {
+        alert("لطفاً نام خود را وارد کنید.");
+        return;
+    }
+
+    currentUser = { name, role };
+
+    document.getElementById("loginPanel").classList.add("hidden");
+    document.getElementById("companyPanel").classList.add("hidden");
+    document.getElementById("driverPanel").classList.add("hidden");
+
+    if (role === "company") {
+        document.getElementById("companyPanel").classList.remove("hidden");
+    } else {
+        document.getElementById("driverPanel").classList.remove("hidden");
+        document.getElementById("driverWelcome").textContent =
+            "خوش آمدی " + name;
+
+        loadDriverInfo();
+    }
+
+    renderAll();
+
+    window.scrollTo({
+        top: 0,
+        behavior: "smooth"
+    });
+}
+
+function logout() {
+    currentUser = null;
+
+    document.getElementById("companyPanel").classList.add("hidden");
+    document.getElementById("driverPanel").classList.add("hidden");
+
+    showLogin();
+}
+
+function addLoad() {
+    if (!currentUser || currentUser.role !== "company") {
+        alert("ابتدا وارد پنل شرکت شوید.");
+        return;
+    }
+
+    const origin = document.getElementById("origin").value.trim();
+    const destination = document.getElementById("destination").value.trim();
+    const cargo = document.getElementById("cargo").value.trim();
+    const weight = document.getElementById("weight").value.trim();
+    const vehicle = document.getElementById("vehicle").value;
+    const price = document.getElementById("price").value.trim();
+
+    if (!origin || !destination || !cargo || !weight) {
+        alert("لطفاً اطلاعات ضروری بار را کامل کنید.");
+        return;
+    }
+
+    const load = {
+        id: Date.now(),
+        origin,
+        destination,
+        cargo,
+        weight,
+        vehicle,
+        price,
+        status: "available",
+        driver: null,
+        plate: null,
+        createdAt: new Date().toLocaleDateString("fa-IR")
+    };
+
+    loads.unshift(load);
+
+    saveLoads();
+
+    document.getElementById("origin").value = "";
+    document.getElementById("destination").value = "";
+    document.getElementById("cargo").value = "";
+    document.getElementById("weight").value = "";
+    document.getElementById("price").value = "";
+
+    alert("بار با موفقیت ثبت شد.");
+}
+
+function saveDriverInfo() {
+    if (!currentUser || currentUser.role !== "driver") {
+        alert("ابتدا وارد پنل راننده شوید.");
+        return;
+    }
+
+    const vehicle = document.getElementById("driverVehicle").value;
+    const plate = document.getElementById("driverPlate").value.trim();
+
+    if (!plate) {
+        alert("لطفاً مشخصات خودرو را وارد کنید.");
+        return;
+    }
+
+    const info = {
+        name: currentUser.name,
+        vehicle,
+        plate
+    };
+
+    localStorage.setItem(DRIVER_KEY, JSON.stringify(info));
+
+    alert("مشخصات خودرو ذخیره شد.");
+}
+
+function loadDriverInfo() {
+    const info = JSON.parse(localStorage.getItem(DRIVER_KEY) || "null");
+
+    if (!info) return;
+
+    document.getElementById("driverVehicle").value = info.vehicle;
+    document.getElementById("driverPlate").value = info.plate;
+}
+
+function acceptLoad(id) {
+    if (!currentUser || currentUser.role !== "driver") {
+        alert("این عملیات مخصوص راننده است.");
+        return;
+    }
+
+    const info = JSON.parse(localStorage.getItem(DRIVER_KEY) || "null");
+
+    if (!info) {
+        alert("ابتدا مشخصات خودرو را ذخیره کنید.");
+        return;
+    }
+
+    const load = loads.find(item => item.id === id);
+
+    if (!load || load.status !== "available") {
+        alert("این بار دیگر در دسترس نیست.");
+        return;
+    }
+
+    load.status = "accepted";
+    load.driver = currentUser.name;
+    load.plate = info.plate;
+    load.driverVehicle = info.vehicle;
+
+    saveLoads();
+
+    alert("بار با موفقیت پذیرفته شد.");
+}
+
+function updateStatus(id, status) {
+    if (!currentUser || currentUser.role !== "driver") {
+        alert("این عملیات مخصوص راننده است.");
+        return;
+    }
+
+    const load = loads.find(item => item.id === id);
+
+    if (!load || load.driver !== currentUser.name) {
+        alert("این بار متعلق به حساب شما نیست.");
+        return;
+    }
+
+    load.status = status;
+    saveLoads();
+}
+
+function deleteLoad(id) {
+    if (!currentUser || currentUser.role !== "company") {
+        alert("این عملیات مخصوص شرکت است.");
+        return;
+    }
+
+    const load = loads.find(item => item.id === id);
+
+    if (!load) return;
+
+    if (!confirm("این بار به وضعیت حذف‌شده تغییر کند؟")) return;
+
+    load.status = "deleted";
+
+    saveLoads();
+}
+
+function statusInfo(status) {
+    const statuses = {
+        available: ["موجود", "status-available"],
+        accepted: ["راننده پذیرفت", "status-accepted"],
+        transit: ["در حال حمل", "status-transit"],
+        done: ["تحویل‌شده", "status-done"],
+        deleted: ["حذف‌شده", "status-deleted"]
+    };
+
+    return statuses[status] || ["نامشخص", ""];
+}
+
+function loadCard(load, mode = "public") {
+    const [statusText, statusClass] = statusInfo(load.status);
+
+    let actions = "";
+
+    if (mode === "driver" && load.status === "available") {
+        actions = `
+            <button class="accept-btn" onclick="acceptLoad(${load.id})">
+                پذیرش بار
+            </button>
+        `;
+    }
+
+    if (
+        mode === "driver" &&
+        load.driver === currentUser?.name &&
+        load.status === "accepted"
+    ) {
+        actions = `
+            <button class="progress-btn"
+                onclick="updateStatus(${load.id}, 'transit')">
+                شروع حمل
+            </button>
+        `;
+    }
+
+    if (
+        mode === "driver" &&
+        load.driver === currentUser?.name &&
+        load.status === "transit"
+    ) {
+        actions = `
+            <button class="progress-btn"
+                onclick="updateStatus(${load.id}, 'done')">
+                تحویل بار
+            </button>
+        `;
+    }
+
+    if (mode === "company" && load.status !== "deleted") {
+        actions = `
+            <button class="delete-btn" onclick="deleteLoad(${load.id})">
+                حذف بار
+            </button>
+        `;
+    }
+
+    return `
+        <article class="load-card">
+            <div class="load-top">
+                <h3>${escapeHTML(load.origin)} ← ${escapeHTML(load.destination)}</h3>
+                <span class="status ${statusClass}">${statusText}</span>
+            </div>
+
+            <div class="load-details">
+                <span>📦 نوع بار: ${escapeHTML(load.cargo)}</span>
+                <span>⚖️ وزن: ${escapeHTML(load.weight)}</span>
+                <span>🚛 خودرو: ${escapeHTML(load.vehicle)}</span>
+                <span>💰 کرایه: ${load.price ? toPersianNumber(load.price) + " تومان" : "تعیین نشده"}</span>
+                <span>📅 تاریخ ثبت: ${escapeHTML(load.createdAt)}</span>
+                <span>🔢 کد بار: ${toPersianNumber(load.id)}</span>
+
+                ${load.driver ? `
+                    <span>👤 راننده: ${escapeHTML(load.driver)}</span>
+                    <span>🚚 خودروی راننده: ${escapeHTML(load.driverVehicle || "-")}</span>
+                    <span>🔖 مشخصات خودرو: ${escapeHTML(load.plate || "-")}</span>
+                ` : ""}
+            </div>
+
+            ${actions ? `<div class="card-actions">${actions}</div>` : ""}
+        </article>
+    `;
+}
+
+function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[char]);
+}
+
+function renderAll() {
+    const companyLoads = document.getElementById("companyLoads");
+    const driverLoads = document.getElementById("driverLoads");
+    const publicLoads = document.getElementById("publicLoads");
+
+    if (companyLoads) {
+        companyLoads.innerHTML = loads.length
+            ? loads.map(load => loadCard(load, "company")).join("")
+            : `<div class="empty">هنوز باری ثبت نشده است.</div>`;
+    }
+
+    if (driverLoads) {
+        const visibleLoads = loads.filter(load =>
+            load.status !== "deleted"
+        );
+
+        driverLoads.innerHTML = visibleLoads.length
+            ? visibleLoads.map(load => loadCard(load, "driver")).join("")
+            : `<div class="empty">در حال حاضر باری وجود ندارد.</div>`;
+    }
+
+    if (publicLoads) {
+        const visibleLoads = loads.filter(load =>
+            load.status !== "deleted"
+        );
+
+        publicLoads.innerHTML = visibleLoads.length
+            ? visibleLoads.map(load => loadCard(load, "public")).join("")
+            : `<div class="empty">هنوز باری ثبت نشده است.</div>`;
+    }
+
+    document.getElementById("totalCount").textContent =
+        toPersianNumber(loads.filter(load => load.status !== "deleted").length);
+
+    document.getElementById("availableCount").textContent =
+        toPersianNumber(loads.filter(load => load.status === "available").length);
+
+    document.getElementById("doneCount").textContent =
+        toPersianNumber(loads.filter(load => load.status === "done").length);
+}
+
+renderAll();
